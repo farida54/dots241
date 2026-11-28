@@ -2,3 +2,4 @@ dots
 *.o
 vgcore.*
 core
+bot_test

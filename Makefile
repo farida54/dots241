@@ -1,6 +1,6 @@
 CC = gcc
-CFLAGS = -Wall -Wextra -g -O0
-OBJS = main.o board.o bot.o
+CFLAGS = -Wall -Wextra -g -O0 -pthread
+OBJS = main.o board.o bot.o net.o
 PREFIX = /usr/local
 
 VALGRIND_FLAGS = --leak-check=full --show-leak-kinds=all --track-origins=yes --error-exitcode=1
@@ -8,8 +8,11 @@ VALGRIND_FLAGS = --leak-check=full --show-leak-kinds=all --track-origins=yes --e
 dots: $(OBJS)
 	$(CC) $(CFLAGS) -o dots $(OBJS)
 
-main.o: main.c board.h bot.h dots.h
+main.o: main.c board.h bot.h net.h dots.h
 	$(CC) $(CFLAGS) -c main.c
+
+net.o: net.c net.h
+	$(CC) $(CFLAGS) -c net.c
 
 board.o: board.c board.h dots.h
 	$(CC) $(CFLAGS) -c board.c
@@ -31,7 +34,18 @@ valgrind: dots
 	valgrind $(VALGRIND_FLAGS) ./dots < tests/full_game.txt > /dev/null 2> debugging/valgrind_full_game.txt
 	valgrind $(VALGRIND_FLAGS) ./dots < tests/early_eof.txt > /dev/null 2> debugging/valgrind_early_eof.txt || true  # game exits 1 on early EOF by design
 	valgrind $(VALGRIND_FLAGS) ./dots < tests/vs_bot_game.txt > /dev/null 2> debugging/valgrind_vs_bot.txt
+	sh tests/net_test.sh valgrind $(VALGRIND_FLAGS) --log-file=debugging/valgrind_network.txt
 	@grep -h "ERROR SUMMARY\|All heap blocks" debugging/valgrind_*.txt
+
+# A full network game (bot vs bot) between two copies on this computer.
+net-test: dots
+	sh tests/net_test.sh
+
+# The same network game with Helgrind, Valgrind's thread checker: it reports
+# data races (shared data used by two threads without holding the lock).
+helgrind: dots
+	sh tests/net_test.sh valgrind --tool=helgrind --log-file=debugging/helgrind_network.txt
+	@grep -h "ERROR SUMMARY" debugging/helgrind_network.txt
 
 # Scripted GDB session (breakpoints, backtrace, inspecting the board).
 gdb-session: dots
@@ -46,4 +60,4 @@ install: dots
 clean:
 	rm -f dots $(OBJS) bot_test
 
-.PHONY: clean valgrind gdb-session install bot-test
+.PHONY: clean valgrind gdb-session install bot-test net-test helgrind

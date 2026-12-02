@@ -31,7 +31,7 @@ commands
 end
 
 # 3) Game over: check final state before the winner is printed.
-break main.c:111
+break main.c:179
 commands
   silent
   echo \n=== [3] Game over: final state ===\n

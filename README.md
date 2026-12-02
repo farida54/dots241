@@ -1,4 +1,4 @@
-# dots241 — Dots and Boxes (Sprints 1 and 2)
+# dots241 — Dots and Boxes (Sprints 1, 2 and 3)
 
 Two-player console Dots and Boxes in C: a 4x5 grid of boxes (5 rows x 6 columns of dots).
 Players A and B take turns drawing a line between two neighbouring dots. A player who
@@ -11,10 +11,11 @@ completes a box gets it (their letter appears inside it) and plays again. When a
 |------|---------|
 | `dots.h` | Board size constants |
 | `board.h` / `board.c` | Printing the board, drawing lines, detecting and claiming boxes |
-| `bot.h` / `bot.c` | The hard-level bot (Sprint 2) |
+| `bot.h` / `bot.c` | The bot: easy, medium and extremely hard (Sprint 2) |
+| `net.h` / `net.c` | Network play over TCP with a receiver thread (Sprint 3) |
 | `main.c` | Mode menu, game loop: input, turns, scores, winner |
 | `Makefile` | Build, test, debugging and install targets |
-| `tests/` | Scripted inputs (full game, early end, input formats, a game vs the bot) and `bot_test.c` |
+| `tests/` | Scripted inputs, `bot_test.c` and `net_test.sh` |
 | `debugging/` | GDB script and saved Valgrind/GDB logs |
 | `alpine/` | Scripts that make the Alpine VM boot straight into the game |
 
@@ -32,8 +33,9 @@ between neighbouring dots, and lines that are already drawn are rejected, and th
 player tries again.
 
 Each game starts with a menu: `1` for two players, or `2`, `3`, `4` to play against
-the easy, medium or extremely hard bot (you are A and move first, the bot is B). After a game ends, answer `y` to play again.
-Press **Ctrl+C** at any time to quit.
+the easy, medium or extremely hard bot (you are A and move first, the bot is B), or
+`5` / `6` to host or join a game with another computer (see Network play). After a
+game ends, answer `y` to play again. Press **Ctrl+C** at any time to quit.
 
 ## Bot strategy (Sprint 2)
 
@@ -95,40 +97,117 @@ in half): easy vs a random player, medium vs a greedy player (always takes a box
 can), medium vs easy, hard vs greedy and hard vs medium. It fails if any move is invalid
 or a game does not claim all 20 boxes, and prints wins, ties, losses, average margin and time.
 
+## Network play (Sprint 3)
+
+Two computers on the same network play one game. On each computer, choose who plays
+there: you, or a bot (easy, medium, extremely hard). So all of these work:
+player vs player, player vs bot and bot vs bot, each side on its own machine.
+
+1. On the first computer choose **5) host**. It prints its address, e.g.
+   `This computer's address: 192.168.1.20 (eth0)`, and waits. It is player **A**.
+2. On the second computer choose **6) join** and type that address. It is player **B**.
+3. Both screens show the same board and scores after every move.
+
+Both computers must be on the same network (home Wi-Fi or a phone hotspot; university
+networks often block devices from reaching each other). Check with `ping <address>`.
+To try it on one computer, host on one console (Alt+F1) and join `127.0.0.1` on another
+(Alt+F2), or run `make net-test`.
+
+**How it works**
+
+| Part | Detail |
+|------|--------|
+| Connection | TCP on port 5050 (`NET_PORT` in `net.h`). The host `bind`s, `listen`s and `accept`s one player; the other `connect`s |
+| Handshake | Both send `HELLO DOTS 1`, so the game never plays against some other program on that port |
+| Moves | One text line per move: `MOVE r1 c1 r2 c2`. Only the player whose turn it is sends; both computers check every move with `draw_line`, so a wrong move is caught (the game ends as "out of sync") |
+| Thread | A **receiver thread** reads the other computer's lines and puts the moves in a queue |
+| Lock | The queue is shared by the receiver thread and the game, so it is protected by a **mutex**; a **condition variable** wakes the game when a move arrives or the connection ends |
+| Ending | If one side quits (Ctrl+C) or the connection drops, the other side says "The other computer left the game" and goes back to the menu |
+
 ## Debugging (Valgrind and GDB)
 
 ```sh
-make valgrind      # memcheck on a full game and on early end-of-input
+make valgrind      # memcheck: full game, early end-of-input, game vs bot, network game
+make helgrind      # Valgrind's thread checker on a network game (data races)
+make net-test      # a full network game between two copies on this computer
 make gdb-session   # scripted GDB session, output saved to debugging/gdb_session.txt
 ```
 
-**Valgrind** (`--leak-check=full --show-leak-kinds=all --track-origins=yes`) runs three cases:
+**Valgrind** (`--leak-check=full --show-leak-kinds=all --track-origins=yes`) runs four cases:
 - `tests/full_game.txt`: bad input (text, a diagonal, off-board dots, a repeated line),
   then every one of the 49 lines until the game ends.
 - `tests/early_eof.txt`: input stops in the middle of the game.
-- `tests/vs_bot_game.txt`: a full game against the bot; checks that the memo table is freed.
+- `tests/vs_bot_game.txt`: a full game against the extremely hard bot; checks that the
+  memo table is freed.
+- a network game (`tests/net_test.sh`): the host runs under Valgrind, the other copy
+  joins `127.0.0.1`; checks the thread, the socket and `getifaddrs` memory.
 
-All report `0 errors` and `All heap blocks were freed -- no leaks are possible`
+Each should report `0 errors` and `All heap blocks were freed -- no leaks are possible`
 (see `debugging/valgrind_*.txt`).
+
+**Helgrind** (`valgrind --tool=helgrind`) watches every memory access of both threads and
+reports any shared data used without the lock. Expected: `ERROR SUMMARY: 0 errors`
+(`debugging/helgrind_network.txt`). On Alpine (musl), Helgrind can report false alarms
+inside the C library; real problems point to `net.c`.
 
 **GDB** (`debugging/session.gdb`) runs the full game and uses:
 1. a *conditional breakpoint* on `draw_line` that stops only on the diagonal move
    `0 0 1 1`, then `finish` to show it returns `0` (rejected);
 2. a breakpoint where a box is claimed in `try_claim`: `info args`, `backtrace`
-   (main → play_game → check_boxes → try_claim) and printing the box's 4 sides;
+   (main → run_mode → play_game → check_boxes → try_claim) and printing the box's 4 sides;
 3. a breakpoint at the end of the game, printing `lines_drawn` (49), both scores
    (they add up to 20) and the full `box` array.
 
 To debug by hand: `gdb ./dots`, then for example `break check_boxes`, `run`,
 `next`, `print box`, `watch scoreA`.
 
-Bug found while debugging: input was read with `scanf`, so extra text after the four
-numbers (`0 0 0 1 extra`) stayed in the input and showed up as an error on the next
-turn. Fixed by reading one full line with `fgets` and parsing it with `sscanf`.
+## Debugging log
 
-Later, input is read one character at a time and only digits are kept. This also removes
-two rarer bugs: `sscanf("%d")` on a huge number like `99999999999` is undefined behaviour
-in C, and a line longer than the 128-byte buffer used to be cut and parsed.
+Every bug we hit or prevented, how it showed up, and the fix. "Found by" says whether it
+was found by running the program (test, GDB, Valgrind) or by reviewing the code before
+running it.
+
+**Game and input (Sprints 1–2)**
+
+| Bug | Symptom | Fix | Found by |
+|-----|---------|-----|----------|
+| `#` used for comments | Did not compile | C comments are `//` or `/* */` | Compiler |
+| Box index `r - 1` on the top row | Would read `box[-1]` (outside the array) | `try_claim` checks bounds first | Review + GDB |
+| `scanf` left extra text in the input | `0 0 0 1 extra` made the *next* turn fail | Read a whole line each time | Running |
+| `sscanf("%d")` on `99999999999` | Undefined behaviour in C (int overflow) | Read one character at a time, keep single digits | Review |
+| Lines longer than the 128-byte buffer | The first part was used as a move | No buffer: read to the end of the line | Review |
+| Prompt without a newline | Prompt did not appear before waiting (piped input, serial console) | `fflush(stdout)` before reading | Review |
+| `signal()` uses `SA_RESTART` | Ctrl+C did not stop a waiting `getchar()` | `sigaction` without `SA_RESTART`, handler only sets a flag | Review |
+| Windows line endings (`\r\n`) in test files | `\r` counted as an invalid character | `\r` treated as whitespace; `.gitattributes` keeps scripts in Linux format | Review |
+| GDB breakpoint by line number | After each edit it would stop on the wrong line (66 → 96 → 111 → 179) | Update the line after edits; prefer breaking on a function | Review |
+| Bot search out of budget | A half-finished search would store wrong values in the memo table | Only finished positions are stored | Review |
+| Bot memo table (32 MB `calloc`) | Would show as "still reachable" in Valgrind | `atexit(bot_cleanup)` frees it on every exit | Review |
+
+**Network and threads (Sprint 3)**
+
+| Bug | Symptom | Fix | Found by |
+|-----|---------|-----|----------|
+| TCP is a byte stream, not messages | One `recv` can return half a move or two moves | Read byte by byte up to `\n` | Review |
+| `send` may write only part of the buffer | Moves cut off | `send_all` loops until everything is sent | Review |
+| Writing to a closed connection | `SIGPIPE` kills the whole program | `send(..., MSG_NOSIGNAL)` returns an error instead | Review |
+| Ctrl+C delivered to the receiver thread | Ctrl+C seemed to do nothing while typing | Block `SIGINT` in the receiver thread (`pthread_sigmask`) | Review |
+| `pthread_cond_wait` ignores Ctrl+C | Waiting for the other computer could not be cancelled | `pthread_cond_timedwait` every 0.2 s and check the flag | Review |
+| Spurious wake-ups of a condition variable | Could read an empty queue | Wait in a `while` loop, not an `if` | Review |
+| Hosting twice in a row | `bind: Address in use` for about a minute (TIME_WAIT) | `SO_REUSEADDR` | Review |
+| Port number byte order | Would listen on the wrong port | `htons(5050)` | Review |
+| Other side quits right after its last move | Its last move could be lost | Moves already queued are delivered before "left the game" | Review |
+| Bot vs bot over the network | Ctrl+C only worked on the other computer's turn | Check the Ctrl+C flag at the start of every turn | Review |
+| Malformed or huge messages | A crash or a wrong board | Lines over 64 bytes or not `MOVE d d d d` end the game; moves still checked by `draw_line` | Review |
+| Test joined before the host was listening | `Connection refused`, the test hung | `net_test.sh` waits until the host prints "Waiting" | Review |
+
+**VM and network setup (not code)**
+
+| Problem | Fix |
+|---------|-----|
+| UTM showed two login prompts (`tty0` and `tty1`) that split the keyboard | Removed the `tty0` line from `/etc/inittab` |
+| University Wi-Fi: the two VMs could not reach each other | Same home Wi-Fi or phone hotspot; VMs in **Bridged** network mode |
+| VirtualBox catches Ctrl+Alt+F2 | Use Host key (Right Ctrl) + F2 to reach the login console |
+| VirtualBox window cut off the left of the board | View → Scaled Mode |
 
 ## Alpine Linux VM: boot straight into the game
 
@@ -140,7 +219,7 @@ in C, and a line longer than the 128-byte buffer used to be cut and parsed.
 5. Get the code and run the setup script:
    ```sh
    apk add git
-   git clone https://github.com/farida54/<repo-name>.git dots241
+   git clone https://github.com/farida54/dots241.git dots241
    cd dots241
    sh alpine/setup.sh
    reboot

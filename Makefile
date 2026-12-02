@@ -45,7 +45,8 @@ net-test: dots
 # data races (shared data used by two threads without holding the lock).
 helgrind: dots
 	sh tests/net_test.sh valgrind --tool=helgrind --log-file=debugging/helgrind_network.txt
-	@grep -h "ERROR SUMMARY" debugging/helgrind_network.txt
+	@grep -h "ERROR SUMMARY" debugging/helgrind_network.txt || \
+	  echo "Helgrind wrote no summary: it crashed at exit (known on Alpine/musl). Races reported: $$(grep -c 'Possible data race' debugging/helgrind_network.txt). Use make drd here."
 
 # DRD, Valgrind's other thread checker; use it where Helgrind crashes (Alpine/musl).
 drd: dots

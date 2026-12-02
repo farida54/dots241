@@ -153,8 +153,9 @@ crashed inside its own `pthread_join` wrapper (`hg_intercepts.c`), a known weak 
 Helgrind with Alpine's C library (musl); DRD is the fallback there, and Helgrind runs
 normally on a glibc system such as Ubuntu.
 
-**Results on the Alpine VM (Dec 2):** `make net-test` PASS; `make drd` 0 errors (no data
-races); `make valgrind` 0 errors and "All heap blocks were freed" for all four cases.
+**Results (Dec 2), on the PC VM (x86_64) and the Mac VM (ARM, M1):** `make net-test` PASS;
+`make drd` 0 errors (no data races); `make valgrind` 0 errors and "All heap blocks were
+freed" for all four cases.
 
 **GDB** (`debugging/session.gdb`) runs the full game and uses:
 1. a *conditional breakpoint* on `draw_line` that stops only on the diagonal move
@@ -206,7 +207,7 @@ running it.
 | Malformed or huge messages | A crash or a wrong board | Lines over 64 bytes or not `MOVE d d d d` end the game; moves still checked by `draw_line` | Review |
 | Test joined before the host was listening | `Connection refused`, the test hung | `net_test.sh` waits until the host prints "Waiting" | Review |
 | `make helgrind` on a VM without Valgrind | `valgrind: not found`, then a misleading 30 s wait and "host did not start listening" | The script checks the tool exists and notices at once if the host exited | Running (Mac VM) |
-| Helgrind crashed on Alpine (in its own `pthread_join` wrapper, `hg_intercepts.c:588`) | `make helgrind` failed; the host's log stopped one move before the end | Not our bug (0 data races reported); use `make drd` on Alpine, Helgrind on Ubuntu | Running (PC VM) |
+| Helgrind crashed on Alpine (in its own `pthread_join` wrapper, `hg_intercepts.c:588`) | `make helgrind` failed; the host's log stopped one move before the end | Not our bug: 0 data races reported, and with line-buffered output (next row) the game is seen to finish on both sides before Helgrind crashes at exit (PC and Mac VMs). Use `make drd` on Alpine (0 errors on both), Helgrind on Ubuntu | Running (both VMs) |
 | Output to a file is buffered | When the process crashed, its last lines were lost, which made the log above misleading | `setvbuf(stdout, NULL, _IOLBF, 0)`: output is written line by line | Running (PC VM) |
 
 **VM and network setup (not code)**

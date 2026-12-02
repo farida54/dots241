@@ -153,6 +153,9 @@ crashed inside its own `pthread_join` wrapper (`hg_intercepts.c`), a known weak 
 Helgrind with Alpine's C library (musl); DRD is the fallback there, and Helgrind runs
 normally on a glibc system such as Ubuntu.
 
+**Results on the Alpine VM (Dec 2):** `make net-test` PASS; `make drd` 0 errors (no data
+races); `make valgrind` 0 errors and "All heap blocks were freed" for all four cases.
+
 **GDB** (`debugging/session.gdb`) runs the full game and uses:
 1. a *conditional breakpoint* on `draw_line` that stops only on the diagonal move
    `0 0 1 1`, then `finish` to show it returns `0` (rejected);

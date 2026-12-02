@@ -47,6 +47,11 @@ helgrind: dots
 	sh tests/net_test.sh valgrind --tool=helgrind --log-file=debugging/helgrind_network.txt
 	@grep -h "ERROR SUMMARY" debugging/helgrind_network.txt
 
+# DRD, Valgrind's other thread checker; use it where Helgrind crashes (Alpine/musl).
+drd: dots
+	sh tests/net_test.sh valgrind --tool=drd --log-file=debugging/drd_network.txt
+	@grep -h "ERROR SUMMARY" debugging/drd_network.txt
+
 # Scripted GDB session (breakpoints, backtrace, inspecting the board).
 gdb-session: dots
 	gdb -q -batch -x debugging/session.gdb ./dots 2>&1 | tee debugging/gdb_session.txt
@@ -60,4 +65,4 @@ install: dots
 clean:
 	rm -f dots $(OBJS) bot_test
 
-.PHONY: clean valgrind gdb-session install bot-test net-test helgrind
+.PHONY: clean valgrind gdb-session install bot-test net-test helgrind drd

@@ -299,6 +299,10 @@ static int run_mode(int mode) {
 }
 
 int main(void) {
+    /* write output line by line even into a file or pipe, so a crash
+       (or a tool crashing around us) never loses the last lines */
+    setvbuf(stdout, NULL, _IOLBF, 0);
+
     struct sigaction sa = {0};
     sa.sa_handler = on_ctrl_c;
     sigemptyset(&sa.sa_mask);

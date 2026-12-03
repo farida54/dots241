@@ -4,6 +4,7 @@
 #include <ctype.h>
 #include <signal.h>
 #include <time.h>
+#include <unistd.h>
 #include "board.h"
 #include "bot.h"
 #include "net.h"
@@ -103,6 +104,7 @@ static int play_game(int kind_a, int kind_b) {
             box[r][c] = ' ';
         }
     }
+    board_clear_marks();                 /* no coloured lines from a previous game */
 
     while (lines_drawn < TOTAL_LINES) {
         if (quit_requested) return GAME_STOPPED;   /* Ctrl+C during a bot's turn */
@@ -152,6 +154,7 @@ static int play_game(int kind_a, int kind_b) {
             continue;
         }
         lines_drawn++;
+        board_mark_move(r1, c1, r2, c2, player);   /* show it in A's or B's colour */
 
         /* our own valid moves go to the other computer */
         if (network && kind != PLAYER_REMOTE && net_send_move(r1, c1, r2, c2) < 0) {
@@ -312,6 +315,8 @@ int main(void) {
     srand((unsigned)time(NULL));         /* different bot games every run */
     atexit(bot_cleanup);                 /* free the bot's memo table on every exit */
     fast_bots = (getenv("DOTS_FAST") != NULL);
+    /* colours only on a real terminal, so files and test logs stay plain text */
+    board_use_color(isatty(STDOUT_FILENO));
 
     printf("Dots and Boxes - press Ctrl+C at any time to quit.\n");
 

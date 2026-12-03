@@ -37,6 +37,10 @@ the easy, medium or extremely hard bot (you are A and move first, the bot is B),
 `5` / `6` to host or join a game with another computer (see Network play). After a
 game ends, answer `y` to play again. Press **Ctrl+C** at any time to quit.
 
+The lines of the most recent turn are shown in colour, **green for player A** and **red for
+player B**, so you can see what the other player just did; they turn back to normal when the
+other player moves. Colours are only used on a real terminal, not when output goes to a file.
+
 ## Bot strategy (Sprint 2)
 
 **Research.** The 4x5 board is solved: with perfect play the game is a **tie**

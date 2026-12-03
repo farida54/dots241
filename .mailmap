@@ -1,0 +1,6 @@
+# Maps old or placeholder commit identities to the real author, so that
+# git log, git shortlog and git blame show the right person.
+# Format: Right Name <right email>  Name in the commit <email in the commit>
+farida54 <251636748+farida54@users.noreply.github.com> Her Name <sadek.farida@gmail.com>
+farida54 <251636748+farida54@users.noreply.github.com> <sadek.farida@gmail.com>
+farida54 <251636748+farida54@users.noreply.github.com> root <root@lfdots.my.domain>

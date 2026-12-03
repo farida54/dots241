@@ -1,29 +1,40 @@
-CC = gcc
-CFLAGS = -Wall -Wextra -g -O0 -pthread
-OBJS = main.o board.o bot.o net.o
+CC     = gcc
+CFLAGS = -Wall -Wextra -g -O0 -pthread -Iinclude
+# -MMD -MP: while compiling, write build/*.d listing the headers each .c uses
+DEPFLAGS = -MMD -MP
 PREFIX = /usr/local
+BUILD  = build
+
+# Source files in src/, grouped by feature; their headers are in include/
+GAME_SRC  = main.c game.c modes.c menu.c input.c signals.c
+BOARD_SRC = board.c display.c
+BOT_SRC   = bot.c bot_mask.c bot_rules.c bot_search.c
+NET_SRC   = net_connect.c net_protocol.c net_session.c
+
+SRCS = $(addprefix src/,$(GAME_SRC) $(BOARD_SRC) $(BOT_SRC) $(NET_SRC))
+OBJS = $(SRCS:src/%.c=$(BUILD)/%.o)
 
 VALGRIND_FLAGS = --leak-check=full --show-leak-kinds=all --track-origins=yes --error-exitcode=1
 
+# Link all object files into the game
 dots: $(OBJS)
 	$(CC) $(CFLAGS) -o dots $(OBJS)
 
-main.o: main.c board.h bot.h net.h dots.h
-	$(CC) $(CFLAGS) -c main.c
+# Compile one source file into build/. Thanks to the .d files, changing a
+# header recompiles exactly the .c files that include it.
+$(BUILD)/%.o: src/%.c | $(BUILD)
+	$(CC) $(CFLAGS) $(DEPFLAGS) -c $< -o $@
 
-net.o: net.c net.h
-	$(CC) $(CFLAGS) -c net.c
+$(BUILD):
+	mkdir -p $(BUILD)
 
-board.o: board.c board.h dots.h
-	$(CC) $(CFLAGS) -c board.c
-
-bot.o: bot.c bot.h dots.h
-	$(CC) $(CFLAGS) -c bot.c
+-include $(OBJS:.o=.d)
 
 # Bot vs random and greedy opponents; checks every move. Built with -O2 so
 # hundreds of games run quickly. Usage: make bot-test  or  ./bot_test 500 42
-bot_test: tests/bot_test.c board.c bot.c board.h bot.h dots.h
-	$(CC) -Wall -Wextra -O2 -o bot_test tests/bot_test.c board.c bot.c
+BOT_TEST_SRC = tests/bot_test.c $(addprefix src/,board.c $(BOT_SRC))
+bot_test: $(BOT_TEST_SRC) $(wildcard include/*.h)
+	$(CC) -Wall -Wextra -O2 -Iinclude -o bot_test $(BOT_TEST_SRC)
 
 bot-test: bot_test
 	./bot_test
@@ -64,6 +75,6 @@ install: dots
 	install -m 755 alpine/dots-launch $(PREFIX)/bin/dots-launch
 
 clean:
-	rm -f dots $(OBJS) bot_test
+	rm -rf dots bot_test $(BUILD)
 
 .PHONY: clean valgrind gdb-session install bot-test net-test helgrind drd

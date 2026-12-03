@@ -9,8 +9,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include "../board.h"
-#include "../bot.h"
+#include "board.h"
+#include "bot.h"
 
 #define NUM_BOXES (BOX_ROWS * BOX_COLS)
 

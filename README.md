@@ -7,14 +7,29 @@ completes a box gets it (their letter appears inside it) and plays again. When a
 
 ## Files
 
-| File | Purpose |
-|------|---------|
-| `dots.h` | Board size constants |
-| `board.h` / `board.c` | Printing the board, drawing lines, detecting and claiming boxes |
-| `bot.h` / `bot.c` | The bot: easy, medium and extremely hard (Sprint 2) |
-| `net.h` / `net.c` | Network play over TCP with a receiver thread (Sprint 3) |
-| `main.c` | Mode menu, game loop: input, turns, scores, winner |
-| `Makefile` | Build, test, debugging and install targets |
+Source files are in `src/`, their headers in `include/`, one module per feature.
+`make` puts the object files in `build/`.
+
+| Feature | Files | Purpose |
+|---------|-------|---------|
+| Program | `main.c` | Starts the program: output, Ctrl+C handler, then the menu loop |
+| | `game.c` / `game.h` | One game: turns, scores, winner; who plays A and B is a parameter |
+| | `modes.c` / `modes.h` | Starts the mode chosen in the menu, including network games |
+| | `menu.c` / `menu.h` | The questions: mode, who plays, host address, play again |
+| | `input.c` / `input.h` | Reading moves and lines from the keyboard |
+| | `signals.c` / `signals.h` | Ctrl+C handling (`quit_requested`) |
+| Board | `dots.h` | Board size constants |
+| | `board.c` / `board.h` | The rules: drawing lines, detecting and claiming boxes |
+| | `display.c` / `display.h` | Printing the board, last turn in colour |
+| Bot (Sprint 2) | `bot.c` / `bot.h` | Picks the bot's move for each level (the public interface) |
+| | `bot_mask.c` / `bot_mask.h` | The bot's compact board: one bit per line, box/line tables |
+| | `bot_rules.c` / `bot_rules.h` | Easy and medium rules: take a box, safe move, smallest sacrifice |
+| | `bot_search.c` / `bot_search.h` | The extremely hard bot's exact search with its memo table |
+| Network (Sprint 3) | `net.h` | The public interface of network play |
+| | `net_connect.c` | Hosting and joining (TCP sockets) |
+| | `net_protocol.c` / `net_protocol.h` | The message format: one text line per move |
+| | `net_session.c` | The receiver thread, its queue, the mutex and condition variable |
+| Build | `Makefile` | Build, test, debugging and install targets |
 | `tests/` | Scripted inputs, `bot_test.c` and `net_test.sh` |
 | `debugging/` | GDB script and saved Valgrind/GDB logs |
 | `alpine/` | Scripts that make the Alpine VM boot straight into the game |

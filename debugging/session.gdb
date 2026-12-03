@@ -15,7 +15,7 @@ commands
 end
 
 # 2) First time a box is awarded (box[r][c] = player in try_claim).
-break board.c:123
+break board.c:48
 commands
   silent
   echo \n=== [2] A box is being claimed ===\n
@@ -31,7 +31,7 @@ commands
 end
 
 # 3) Game over: check final state before the winner is printed.
-break main.c:182
+break game.c:115
 commands
   silent
   echo \n=== [3] Game over: final state ===\n

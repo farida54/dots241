@@ -110,6 +110,9 @@ player vs player, player vs bot and bot vs bot, each side on its own machine.
 
 Both computers must be on the same network (home Wi-Fi or a phone hotspot; university
 networks often block devices from reaching each other). Check with `ping <address>`.
+If one machine can reach the other but not the reverse, host on the machine that can be
+reached: only the joining side opens the connection. In our setup the Mac's UTM VM hosts
+and the PC's VirtualBox VM joins (tested Dec 3 on a phone hotspot).
 To try it on one computer, host on one console (Alt+F1) and join `127.0.0.1` on another
 (Alt+F2), or run `make net-test`.
 
@@ -216,6 +219,8 @@ running it.
 |---------|-----|
 | UTM showed two login prompts (`tty0` and `tty1`) that split the keyboard | Removed the `tty0` line from `/etc/inittab` |
 | University Wi-Fi: the two VMs could not reach each other | Same home Wi-Fi or phone hotspot; VMs in **Bridged** network mode |
+| Mac VM could not reach the PC VM ("Host is unreachable"), though the PC VM reached the Mac VM | VirtualBox bridging over the laptop's Wi-Fi did not accept new incoming connections on the phone hotspot. The Mac VM hosts, the PC VM joins: once connected, moves flow both ways |
+| A ping "timed out" between the laptops | Typo in the address (`172.20.100.2` for `172.20.10.2`); a hotspot hands out only `172.20.10.x` |
 | VirtualBox catches Ctrl+Alt+F2 | Use Host key (Right Ctrl) + F2 to reach the login console |
 | VirtualBox window cut off the left of the board | View → Scaled Mode |
 
